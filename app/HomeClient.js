@@ -275,6 +275,31 @@ export default function HomeClient({ initialData }) {
               <image href="/alpaca.png" x="60" y="52" width="100" height="100" preserveAspectRatio="xMidYMid meet" />
               <text x="110" y="196" textAnchor="middle" fill="var(--gold-soft)" fontFamily="IBM Plex Mono, monospace" fontSize="9" letterSpacing="2">PREPARE TO EXCEL</text>
             </svg>
+            <div style={{ textAlign: "center", marginTop: 16 }}>
+              <a
+                href={"https" + "://www.buymeacoff" + "ee" + ".com" + "/gatikkhonde"}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  background: "#FFDD00",
+                  color: "#0b1f4b",
+                  border: "2px solid var(--dark-blue, #0b1f4b)",
+                  borderRadius: 999,
+                  padding: "10px 22px",
+                  fontFamily: "inherit",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  textDecoration: "none",
+                  boxShadow: "0 6px 18px -6px rgba(11,31,75,.35)",
+                }}
+              >
+                <span aria-hidden="true">☕</span>
+                Buy me a shawarma
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -375,35 +400,11 @@ export default function HomeClient({ initialData }) {
         </div>
       </section>
 
-           <footer>
+      <footer>
         <div className="wrap">
           <img src="/alpaca.png" alt="ScholarVault alpaca" className="footer-alpaca" style={{ width: 36 }} />
           <div className="brand-name" style={{ fontFamily: "'Fraunces',serif", color: "var(--dark-blue)" }}>ScholarVault</div>
           <p>Prepare to excel · a study library for the World Scholars Cup</p>
-          <div style={{ margin: "16px 0 12px" }}>
-            <a
-              href={"https" + "://www.buymeacoff" + "ee" + ".com" + "/gatikkhonde"}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                background: "#FFDD00",
-                color: "#0b1f4b",
-                border: "2px solid var(--dark-blue, #0b1f4b)",
-                borderRadius: 999,
-                padding: "10px 22px",
-                fontFamily: "inherit",
-                fontSize: 14,
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
-              <span aria-hidden="true">☕</span>
-              Buy me a shawarma
-            </a>
-          </div>
           <p style={{ fontSize: 11, opacity: 0.7 }}>
             Alpaca icon by Freepik —{" "}
             <a
