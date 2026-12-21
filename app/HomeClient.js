@@ -375,12 +375,46 @@ export default function HomeClient({ initialData }) {
         </div>
       </section>
 
-      <footer>
+           <footer>
         <div className="wrap">
           <img src="/alpaca.png" alt="ScholarVault alpaca" className="footer-alpaca" style={{ width: 36 }} />
           <div className="brand-name" style={{ fontFamily: "'Fraunces',serif", color: "var(--dark-blue)" }}>ScholarVault</div>
           <p>Prepare to excel · a study library for the World Scholars Cup</p>
-          <p style={{ fontSize: 11, opacity: 0.7 }}>Alpaca icon by Freepik — [flaticon.com](https://flaticon.com)</p>
+          <div style={{ margin: "16px 0 12px" }}>
+            <a
+              href={"https" + "://www.buymeacoff" + "ee" + ".com" + "/gatikkhonde"}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                background: "#FFDD00",
+                color: "#0b1f4b",
+                border: "2px solid var(--dark-blue, #0b1f4b)",
+                borderRadius: 999,
+                padding: "10px 22px",
+                fontFamily: "inherit",
+                fontSize: 14,
+                fontWeight: 700,
+                textDecoration: "none",
+              }}
+            >
+              <span aria-hidden="true">☕</span>
+              Buy me a shawarma
+            </a>
+          </div>
+          <p style={{ fontSize: 11, opacity: 0.7 }}>
+            Alpaca icon by Freepik —{" "}
+            <a
+              href={"https" + "://flat" + "icon" + ".com"}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "inherit" }}
+            >
+              flaticon.com
+            </a>
+          </p>
         </div>
       </footer>
 
