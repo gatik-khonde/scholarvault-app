@@ -90,6 +90,14 @@ footer b{display:block;font:700 20px Fraunces,Georgia,serif;color:var(--ink);mar
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 .close-x{position:absolute;top:12px;right:14px;border:0;background:transparent;font-size:24px;line-height:1;color:var(--mute);cursor:pointer}
 .card{cursor:pointer}
+
+html,body{background:var(--bg)}
+main{background:transparent}
+ins.adsbygoogle{background:transparent !important}
+ins.adsbygoogle[data-ad-status="unfilled"]{display:none !important}
+.adsbygoogle,.adsbygoogle iframe{background:transparent !important}
+img,svg image{background:transparent}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .adsbygoogle{filter:none}}
 `;
 
 const META = {
@@ -102,10 +110,10 @@ const META = {
 const SECTION_KEYS = Object.keys(META);
 
 const NAV = [
-  { href: "#notes", label: "Notes" },
-  { href: "#quizzes", label: "Quizzes" },
-  { href: "#prompts", label: "Writing Prompts" },
-  { href: "#motions", label: "Debate Motions" },
+  { href: "/notes", label: "Notes" },
+  { href: "/quizzes", label: "Quizzes" },
+  { href: "/prompts", label: "Writing Prompts" },
+  { href: "/motions", label: "Debate Motions" },
   { href: "/about", label: "About" },
   { href: "/myspace", label: "My Vault", id: "mv" },
   { href: "#vaultx", label: "VaultX", vaultx: true },
@@ -386,8 +394,8 @@ export default function HomeClient({ initialData }) {
               <span aria-hidden="true">{"\u2615"}</span> Buy me a shawarma
             </a>
             <div className="motto">Prepare to excel</div>
-            <a className="btn" href="#notes">Browse the vault</a>
-            <a className="btn ghost" href="#motions">Drill a motion</a>
+            <a className="btn" href="/notes">Browse the vault</a>
+            <a className="btn ghost" href="/motions">Drill a motion</a>
           </div>
           <div className="seal" id="seal">
             <svg viewBox="0 0 400 400" role="img" aria-label="ScholarVault 20th anniversary seal">
