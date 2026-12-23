@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import AskWidget from "./AskWidget";
@@ -8,18 +8,133 @@ import AskWidget from "./AskWidget";
 const SECTIONS = {
   notes: { label: "note", hasLink: true, linkLabel: "Google Doc", linkPlaceholder: "https://docs.google.com/document/d/...", contentLabel: "Content (or leave blank if linking a Google Doc)", eyebrow: "Field Notes", title: "Published Notes", desc: "Topic write-ups and summaries — write inline or link a Google Doc for longer material.", empty: "No notes published yet. Add your first set of notes to get started." },
   quizzes: { label: "quiz", hasLink: true, linkLabel: "Google Form", linkPlaceholder: "https://docs.google.com/forms/...", contentLabel: "Description (what it covers, format, etc.)", eyebrow: "Scholar's Challenge", title: "Topic Quizzes", desc: "Short self-check quizzes on a single topic, including linked Google Forms.", empty: "No quizzes yet. Add a topic quiz or link a Google Form." },
-   prompts: { label: "prompt", hasLink: true, linkLabel: "Google Doc", linkPlaceholder: "https://docs.google.com/document/d/...", contentLabel: "Prompt text", eyebrow: "Collaborative Writing", title: "Writing Prompts", desc: "Prompts to practice framing, structure, and voice under time pressure.", empty: "No writing prompts yet. Add one to start building the set." },
-   motions: { label: "motion", hasLink: true, linkLabel: "Google Doc", linkPlaceholder: "https://docs.google.com/document/d/...", contentLabel: "Notes (case for / against, sources, etc.)", eyebrow: "Team Debate", title: "Debate Motions", desc: "Motions worth drilling — for and against, with room for your own case notes.", empty: "No motions yet. Add a motion worth drilling." },
-
+  prompts: { label: "prompt", hasLink: true, linkLabel: "Google Doc", linkPlaceholder: "https://docs.google.com/document/d/...", contentLabel: "Prompt text", eyebrow: "Collaborative Writing", title: "Writing Prompts", desc: "Prompts to practice framing, structure, and voice under time pressure.", empty: "No writing prompts yet. Add one to start building the set." },
+  motions: { label: "motion", hasLink: true, linkLabel: "Google Doc", linkPlaceholder: "https://docs.google.com/document/d/...", contentLabel: "Notes (case for / against, sources, etc.)", eyebrow: "Team Debate", title: "Debate Motions", desc: "Motions worth drilling — for and against, with room for your own case notes.", empty: "No motions yet. Add a motion worth drilling." },
 };
 
 const SECTION_KEYS = Object.keys(SECTIONS);
+
+const ANNIV_CSS = `
+.av-strip{background:var(--dark-blue,#0B2545);color:var(--gold-soft,#F3E6C8);text-align:center;padding:9px 16px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase}
+.av-strip b{color:#E4C176;font-weight:700}
+.av-hero{position:relative;overflow:hidden}
+.av-kicker{display:inline-flex;align-items:center;gap:10px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-ink,#8A6616);background:rgba(201,162,75,.12);border:1px solid rgba(201,162,75,.45);border-radius:999px;padding:7px 16px;margin-bottom:20px}
+.av-kicker span{width:6px;height:6px;border-radius:50%;background:var(--gold,#C9A24B);display:inline-block}
+.av-h1 .av-20{color:var(--gold,#C9A24B);font-style:normal}
+.av-seal{position:relative;display:flex;flex-direction:column;align-items:center;gap:0}
+.av-seal svg{width:100%;max-width:300px;height:auto;filter:drop-shadow(0 18px 40px rgba(11,37,69,.18))}
+.av-seal-ring{transform-origin:110px 110px;animation:avSpin 60s linear infinite}
+@keyframes avSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.av-seal-ring{animation:none}}
+.av-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:.55}
+.av-above{position:relative;z-index:1}
+.av-star{color:var(--gold,#C9A24B);font-size:13px;letter-spacing:.5em;display:block;text-align:center;margin:6px 0 0}
+.av-card{transition:transform .18s ease,box-shadow .18s ease}
+.av-card:hover{transform:translateY(-3px);box-shadow:0 22px 44px -30px rgba(11,37,69,.5)}
+.av-ribbon{display:inline-flex;align-items:center;gap:8px;background:var(--gold-soft,#F3E6C8);color:var(--gold-ink,#8A6616);border:1px solid rgba(201,162,75,.5);border-radius:999px;padding:6px 14px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+`;
+
+/* Lightweight gold particle field, anniversary edition */
+function GoldField() {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let W = 0;
+    let H = 0;
+    let raf = 0;
+    const dots = [];
+    const mouse = { x: -999, y: -999 };
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = cv.clientWidth;
+      H = cv.clientHeight;
+      cv.width = Math.floor(W * dpr);
+      cv.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function seed() {
+      dots.length = 0;
+      const count = Math.min(90, Math.round((W * H) / 26000));
+      for (let i = 0; i < count; i += 1) {
+        dots.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 0.8 + Math.random() * 1.8,
+          vx: (Math.random() - 0.5) * 0.18,
+          vy: (Math.random() - 0.5) * 0.18,
+          a: 0.18 + Math.random() * 0.5,
+        });
+      }
+    }
+
+    function frame() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < dots.length; i += 1) {
+        const d = dots[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.x < -10) d.x = W + 10;
+        if (d.x > W + 10) d.x = -10;
+        if (d.y < -10) d.y = H + 10;
+        if (d.y > H + 10) d.y = -10;
+
+        const dx = d.x - mouse.x;
+        const dy = d.y - mouse.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 130 && dist > 0.001) {
+          d.x += (dx / dist) * 0.5;
+          d.y += (dy / dist) * 0.5;
+        }
+
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(201,162,75," + d.a + ")";
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(frame);
+    }
+
+    function onMove(e) {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    }
+
+    resize();
+    seed();
+    window.addEventListener("resize", () => {
+      resize();
+      seed();
+    });
+    window.addEventListener("mousemove", onMove);
+    if (reduce) {
+      frame();
+      cancelAnimationFrame(raf);
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("mousemove", onMove);
+    };
+  }, []);
+
+  return <canvas ref={ref} className="av-canvas" aria-hidden="true" />;
+}
 
 function getGoogleDocEmbedUrl(url) {
   if (!url) return null;
   const match = url.match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/);
   if (match) {
-    return `https://docs.google.com/document/d/${match[1]}/preview`;
+    return "https://docs.google.com/document/d/" + match[1] + "/preview";
   }
   return null;
 }
@@ -41,7 +156,6 @@ export default function HomeClient({ initialData }) {
   const [viewItem, setViewItem] = useState(null);
   const [viewSection, setViewSection] = useState(null);
 
-  // Saved-to-vault state (keys look like "notes:<id>")
   const [savedIds, setSavedIds] = useState([]);
   const [savingKey, setSavingKey] = useState("");
 
@@ -65,20 +179,19 @@ export default function HomeClient({ initialData }) {
       .then((j) => setIsOwner(!!j.isOwner))
       .catch(() => {});
 
-    // Load which items this visitor has already saved (only if logged in)
     supabase.auth.getSession().then(({ data: s }) => {
       if (!s || !s.session) return;
       supabase
         .from("saved_notes")
         .select("note_id")
         .then(({ data: rows }) => {
-          if (rows) setSavedIds(rows.map((r) => r.note_id));
+          if (rows) setSavedIds(rows.map((r) => r["note_id"]));
         });
     });
   }, []);
 
   async function toggleSave(e, section, item) {
-    e.stopPropagation(); // don't open the item's popup
+    e.stopPropagation();
     const { data: s } = await supabase.auth.getSession();
     if (!s || !s.session) {
       showToast("Log in to save items to your vault.");
@@ -92,7 +205,7 @@ export default function HomeClient({ initialData }) {
     if (savedIds.includes(noteKey)) {
       const { error } = await supabase.from("saved_notes").delete().eq("note_id", noteKey);
       if (error) {
-        showToast("Could not remove — please try again.");
+        showToast("Could not remove, please try again.");
       } else {
         setSavedIds((ids) => ids.filter((x) => x !== noteKey));
         showToast("Removed from your vault.");
@@ -136,9 +249,9 @@ export default function HomeClient({ initialData }) {
           lineHeight: 1,
           padding: "7px 12px",
           borderRadius: 999,
-          border: "1px solid var(--gold, #b8913a)",
-          background: isSaved ? "var(--dark-blue, #0b1f4b)" : "#fff",
-          color: isSaved ? "var(--gold-soft, #d9b968)" : "var(--dark-blue, #0b1f4b)",
+          border: "1px solid var(--gold, #C9A24B)",
+          background: isSaved ? "var(--dark-blue, #0B2545)" : "#fff",
+          color: isSaved ? "var(--gold-soft, #F3E6C8)" : "var(--dark-blue, #0B2545)",
         }}
       >
         <span aria-hidden="true">{isSaved ? "★" : "☆"}</span>
@@ -163,7 +276,7 @@ export default function HomeClient({ initialData }) {
     setPassValue("");
     if (res.ok) {
       setIsOwner(true);
-      showToast("Signed in — you can now publish and remove items.");
+      showToast("Signed in, you can now publish and remove items.");
     } else {
       showToast("Incorrect passcode.");
     }
@@ -203,7 +316,7 @@ export default function HomeClient({ initialData }) {
       loadSection(formSection);
     } else {
       const j = await res.json().catch(() => ({}));
-      showToast(j.error || "Could not save — please try again.");
+      showToast(j.error || "Could not save, please try again.");
     }
   }
 
@@ -213,7 +326,7 @@ export default function HomeClient({ initialData }) {
       showToast("Removed.");
       loadSection(section);
     } else {
-      showToast("Could not remove — please try again.");
+      showToast("Could not remove, please try again.");
     }
   }
 
@@ -224,200 +337,226 @@ export default function HomeClient({ initialData }) {
 
   return (
     <>
-      <header>
-        <div className="nav-inner">
-          <a href="#top" className="brand">
-            <img src="/alpaca.png" alt="ScholarVault alpaca" style={{ width: 34, height: 34, objectFit: "contain" }} />
-            <span className="brand-name">ScholarVault</span>
-          </a>
-          <nav className="links">
-            <a href="/notes">Notes</a>
-            <a href="/quizzes">Quizzes</a>
-            <a href="/prompts">Writing Prompts</a>
-            <a href="/motions">Debate Motions</a>
-            <a href="/about">About</a>
-            <a href="/myspace">My Vault</a>
-            <a
-              href="#ask-ai"
-              onClick={(e) => {
-                e.preventDefault();
-                window.dispatchEvent(new Event("open-ask-widget"));
-              }}
-            >
-              VaultX
-            </a>
-          </nav>
-          <button
-            className={`owner-btn${isOwner ? " on" : ""}`}
-            onClick={() => (isOwner ? handleSignOut() : setPassOpen(true))}
-          >
-            <span>{isOwner ? "Editing as owner" : "Owner sign in"}</span>
-          </button>
-        </div>
-      </header>
+      <style>{ANNIV_CSS}</style>
+      <GoldField />
 
-      <div className="hero" id="top">
-        <div className="hero-inner">
-          <div>
-            <p className="eyebrow">The free WSC study guide for World Scholar&apos;s Cup teams</p>
-            <h1>Your WSC study guide<br />and debate guide, in one vault.</h1>
-            <p className="lede">A quiet, distraction-free home for everything you&apos;re preparing: WSC study guides and topic notes, Scholar&apos;s Challenge quizzes, Collaborative Writing prompts, and our WSC debate guide of Team Debate motions.</p>
-            <p className="slogan">Prepare to excel</p>
-            <div className="hero-ctas">
-              <a href="#notes" className="btn btn-primary">Browse the vault</a>
-            </div>
-          </div>
-          <div className="seal-wrap">
-            <svg viewBox="0 0 220 220">
-              <circle cx="110" cy="110" r="104" fill="var(--dark-blue)" />
-              <circle cx="110" cy="110" r="104" fill="none" stroke="var(--gold)" strokeWidth="2.5" />
-              <circle cx="110" cy="110" r="93" fill="none" stroke="var(--gold)" strokeWidth="1" strokeDasharray="1 5" />
-              <image href="/alpaca.png" x="60" y="52" width="100" height="100" preserveAspectRatio="xMidYMid meet" />
-              <text x="110" y="196" textAnchor="middle" fill="var(--gold-soft)" fontFamily="IBM Plex Mono, monospace" fontSize="9" letterSpacing="2">PREPARE TO EXCEL</text>
-            </svg>
-            <div style={{ textAlign: "center", marginTop: 16 }}>
-              <a
-                href={"https" + "://www.buymeacoff" + "ee" + ".com" + "/gatikkhonde"}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  background: "#FFDD00",
-                  color: "#0b1f4b",
-                  border: "2px solid var(--dark-blue, #0b1f4b)",
-                  borderRadius: 999,
-                  padding: "10px 22px",
-                  fontFamily: "inherit",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  textDecoration: "none",
-                  boxShadow: "0 6px 18px -6px rgba(11,31,75,.35)",
-                }}
-              >
-                <span aria-hidden="true">☕</span>
-                Buy me a shawarma
-              </a>
-            </div>
-          </div>
-        </div>
+      <div className="av-strip">
+        20 years of the World Scholar&apos;s Cup <b>·</b> 2006 &ndash; 2026
       </div>
 
-      {SECTION_KEYS.map((key, i) => {
-        const cfg = SECTIONS[key];
-        const items = data[key] || [];
-        const topics = [...new Set(items.map((it) => it.topic))].sort();
-        const filter = filters[key] || "All";
-        const visible = (filter === "All" ? items : items.filter((it) => it.topic === filter))
-          .slice()
-          .sort((a, b) => b.createdAt - a.createdAt);
+      <div className="av-above">
+        <header>
+          <div className="nav-inner">
+            <a href="#top" className="brand">
+              <img src="/alpaca.png" alt="ScholarVault alpaca" style={{ width: 34, height: 34, objectFit: "contain" }} />
+              <span className="brand-name">ScholarVault</span>
+            </a>
+            <nav className="links">
+              <a href="/notes">Notes</a>
+              <a href="/quizzes">Quizzes</a>
+              <a href="/prompts">Writing Prompts</a>
+              <a href="/motions">Debate Motions</a>
+              <a href="/about">About</a>
+              <a href="/myspace">My Vault</a>
+              <a
+                href="#ask-ai"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.dispatchEvent(new Event("open-ask-widget"));
+                }}
+              >
+                VaultX
+              </a>
+            </nav>
+            <button
+              className={`owner-btn${isOwner ? " on" : ""}`}
+              onClick={() => (isOwner ? handleSignOut() : setPassOpen(true))}
+            >
+              <span>{isOwner ? "Editing as owner" : "Owner sign in"}</span>
+            </button>
+          </div>
+        </header>
 
-        return (
-          <section className={`block${i % 2 === 1 ? " alt" : ""}`} id={key} key={key}>
-            <div className="wrap">
-              <div className="block-head">
-                <div>
-                  <p className="eyebrow">{cfg.eyebrow}</p>
-                  <h2>{cfg.title}</h2>
-                  <p className="desc">{cfg.desc}</p>
-                </div>
-                <button className="add-btn" onClick={() => openAddForm(key)}>+ Add {cfg.label}</button>
+        <div className="hero av-hero" id="top">
+          <div className="hero-inner">
+            <div>
+              <p className="av-kicker">
+                <span aria-hidden="true" />
+                Anniversary edition &middot; 2006 &ndash; 2026
+              </p>
+              <h1 className="av-h1">
+                <span className="av-20">20</span> years of Prepare to Excel,
+                <br />
+                and your study vault.
+              </h1>
+              <p className="lede">
+                A quiet, distraction-free home for everything you&apos;re preparing: study guides and topic notes,
+                Scholar&apos;s Challenge quizzes, Collaborative Writing prompts, and our debate guide of Team Debate motions.
+              </p>
+              <div style={{ marginBottom: 26 }}>
+                <a
+                  href={"https" + "://www.buymeacoff" + "ee" + ".com" + "/gatikkhonde"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    background: "#FFDD00",
+                    color: "#0B2545",
+                    border: "2px solid var(--dark-blue, #0B2545)",
+                    borderRadius: 999,
+                    padding: "10px 22px",
+                    fontFamily: "inherit",
+                    fontSize: 14,
+                    fontWeight: 700,
+                    textDecoration: "none",
+                    boxShadow: "0 6px 18px -6px rgba(11,37,69,.35)",
+                  }}
+                >
+                  <span aria-hidden="true">☕</span>
+                  Buy me a shawarma
+                </a>
               </div>
-
-              {topics.length > 0 && (
-                <div className="filters">
-                  {["All", ...topics].map((t) => (
-                    <button
-                      key={t}
-                      className={`chip${filter === t ? " active" : ""}`}
-                      onClick={() => setFilters((prev) => ({ ...prev, [key]: t }))}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid">
-                {visible.length === 0 ? (
-                  <div className="empty-state" style={{ gridColumn: "1/-1" }}>
-                    <img src="/alpaca.png" alt="" style={{ width: 44, height: 44, marginBottom: 10, opacity: 0.55 }} />
-                    <p>{cfg.empty}</p>
-                  </div>
-                ) : (
-                  visible.map((item) => (
-                    <div className="card" key={item.id} onClick={() => openView(key, item)}>
-                      {isOwner && (
-                        <button
-                          className="del-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteItem(key, item.id);
-                          }}
-                        >
-                          Remove
-                        </button>
-                      )}
-                      <span className="topic-tag">{item.topic}</span>
-                      <h3>{item.title}</h3>
-                      {item.content && <div className="snippet">{item.content}</div>}
-                      {item.link && (
-                        <div className="doc-link">↗ Open {cfg.linkLabel || "link"}</div>
-                      )}
-                      <div className="meta" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                        <span>{new Date(item.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
-                        {saveButton(key, item)}
-                      </div>
-                    </div>
-                  ))
-                )}
+              <p className="slogan">Prepare to excel</p>
+              <div className="hero-ctas">
+                <a href="#notes" className="btn btn-primary">Browse the vault</a>
+                <a href="/motions" className="btn btn-ghost">Drill a motion</a>
               </div>
             </div>
-          </section>
-        );
-      })}
 
-      <section className="block alt" id="community" style={{ textAlign: "center", padding: "80px 24px" }}>
-        <div className="wrap" style={{ maxWidth: 600, margin: "0 auto" }}>
-          <p className="eyebrow" style={{ marginBottom: 12 }}>Community</p>
-          <h2 style={{ marginBottom: 14 }}>Join the ScholarVault Community</h2>
-          <p className="desc" style={{ marginBottom: 28, maxWidth: 460, marginInline: "auto" }}>
-            Connect with other World Scholar's Cup participants, share resources, debate motions, and prep together. Everyone's welcome.
-          </p>
-          <a
-            href="https://discord.gg/aV5JH5DNrW"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary"
-            style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "14px 32px", fontSize: 16 }}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}>
-              <path d="M20.317 4.369a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-            </svg>
-            Join the Discord
-          </a>
+            <div className="av-seal">
+              <svg viewBox="0 0 220 220" role="img" aria-label="ScholarVault 20th anniversary seal">
+                <circle cx="110" cy="110" r="104" fill="var(--dark-blue)" />
+                <circle cx="110" cy="110" r="104" fill="none" stroke="var(--gold)" strokeWidth="2.5" />
+                <g className="av-seal-ring">
+                  <circle cx="110" cy="110" r="93" fill="none" stroke="var(--gold)" strokeWidth="1" strokeDasharray="1 6" />
+                </g>
+                <image href="/alpaca.png" x="62" y="54" width="96" height="96" preserveAspectRatio="xMidYMid meet" />
+                <text x="110" y="176" textAnchor="middle" fill="var(--gold-soft)" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" letterSpacing="1.6">PREPARE TO EXCEL</text>
+                <text x="110" y="192" textAnchor="middle" fill="#E4C176" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" letterSpacing="1.6">20 YEARS · 2006-2026</text>
+              </svg>
+            </div>
+          </div>
         </div>
-      </section>
 
-      <footer>
-        <div className="wrap">
-          <img src="/alpaca.png" alt="ScholarVault alpaca" className="footer-alpaca" style={{ width: 36 }} />
-          <div className="brand-name" style={{ fontFamily: "'Fraunces',serif", color: "var(--dark-blue)" }}>ScholarVault</div>
-          <p>Prepare to excel · a study library for the World Scholars Cup</p>
-          <p style={{ fontSize: 11, opacity: 0.7 }}>
-            Alpaca icon by Freepik —{" "}
+        {SECTION_KEYS.map((key, i) => {
+          const cfg = SECTIONS[key];
+          const items = data[key] || [];
+          const topics = [...new Set(items.map((it) => it.topic))].sort();
+          const filter = filters[key] || "All";
+          const visible = (filter === "All" ? items : items.filter((it) => it.topic === filter))
+            .slice()
+            .sort((a, b) => b.createdAt - a.createdAt);
+
+          return (
+            <section className={`block${i % 2 === 1 ? " alt" : ""}`} id={key} key={key}>
+              <div className="wrap">
+                <div className="block-head">
+                  <div>
+                    <p className="eyebrow">{cfg.eyebrow}</p>
+                    <h2>{cfg.title}</h2>
+                    <p className="desc">{cfg.desc}</p>
+                  </div>
+                  <button className="add-btn" onClick={() => openAddForm(key)}>+ Add {cfg.label}</button>
+                </div>
+
+                {topics.length > 0 && (
+                  <div className="filters">
+                    {["All", ...topics].map((t) => (
+                      <button
+                        key={t}
+                        className={`chip${filter === t ? " active" : ""}`}
+                        onClick={() => setFilters((prev) => ({ ...prev, [key]: t }))}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid">
+                  {visible.length === 0 ? (
+                    <div className="empty-state" style={{ gridColumn: "1/-1" }}>
+                      <img src="/alpaca.png" alt="" style={{ width: 44, height: 44, marginBottom: 10, opacity: 0.55 }} />
+                      <p>{cfg.empty}</p>
+                    </div>
+                  ) : (
+                    visible.map((item) => (
+                      <div className="card av-card" key={item.id} onClick={() => openView(key, item)}>
+                        {isOwner && (
+                          <button
+                            className="del-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteItem(key, item.id);
+                            }}
+                          >
+                            Remove
+                          </button>
+                        )}
+                        <span className="topic-tag">{item.topic}</span>
+                        <h3>{item.title}</h3>
+                        {item.content && <div className="snippet">{item.content}</div>}
+                        {item.link && (
+                          <div className="doc-link">↗ Open {cfg.linkLabel || "link"}</div>
+                        )}
+                        <div className="meta" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                          <span>{new Date(item.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                          {saveButton(key, item)}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </section>
+          );
+        })}
+
+        <section className="block alt" id="community" style={{ textAlign: "center", padding: "80px 24px" }}>
+          <div className="wrap" style={{ maxWidth: 620, margin: "0 auto" }}>
+            <p className="eyebrow" style={{ marginBottom: 12 }}>Community</p>
+            <h2 style={{ marginBottom: 14 }}>Join the ScholarVault Community</h2>
+            <p className="desc" style={{ marginBottom: 28, maxWidth: 480, marginInline: "auto" }}>
+              Connect with other World Scholar&apos;s Cup participants, share resources, debate motions, and prep together.
+              Everyone&apos;s welcome.
+            </p>
             <a
-              href={"https" + "://flat" + "icon" + ".com"}
+              href="https://discord.gg/aV5JH5DNrW"
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: "inherit" }}
+              className="btn btn-primary"
+              style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "14px 32px", fontSize: 16 }}
             >
-              flaticon.com
+              Join the Discord
             </a>
-          </p>
-        </div>
-      </footer>
+            <p className="av-star" aria-hidden="true">✦ ✦ ✦</p>
+          </div>
+        </section>
+
+        <footer>
+          <div className="wrap">
+            <img src="/alpaca.png" alt="ScholarVault alpaca" className="footer-alpaca" style={{ width: 36 }} />
+            <div className="brand-name" style={{ fontFamily: "'Fraunces',serif", color: "var(--dark-blue)" }}>ScholarVault</div>
+            <p>Prepare to excel &middot; a study library for the World Scholar&apos;s Cup</p>
+            <p style={{ fontSize: 12, color: "var(--gold-ink, #8A6616)", letterSpacing: ".08em" }}>
+              Celebrating 20 years of WSC &middot; 2006 &ndash; 2026
+            </p>
+            <p style={{ fontSize: 11, opacity: 0.7 }}>
+              Alpaca icon by Freepik,{" "}
+              <a
+                href={"https" + "://flat" + "icon" + ".com"}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "inherit" }}
+              >
+                flaticon.com
+              </a>
+            </p>
+          </div>
+        </footer>
+      </div>
 
       {passOpen && (
         <div className="overlay" onClick={(e) => e.target === e.currentTarget && setPassOpen(false)}>
