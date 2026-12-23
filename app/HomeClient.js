@@ -98,6 +98,16 @@ ins.adsbygoogle[data-ad-status="unfilled"]{display:none !important}
 .adsbygoogle,.adsbygoogle iframe{background:transparent !important}
 img,svg image{background:transparent}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .adsbygoogle{filter:none}}
+
+/* ---- Neutralize leaks from the legacy light-only global stylesheet ---- */
+.hero{background:transparent;border-bottom:0;overflow:visible}
+.hero h1{font-size:clamp(38px,5.6vw,68px);line-height:1.05;margin-bottom:22px}
+h1,h2,h3{color:var(--ink)}
+.chip{color:var(--ink);font-size:14px}
+.modal .modal-sub{color:var(--mute);font-size:14px;margin-bottom:16px}
+.modal-actions .btn{border:1px solid transparent}
+.modal-actions .btn.ghost{border-color:var(--gold)}
+.toast{font-size:14px}
 `;
 
 const META = {
